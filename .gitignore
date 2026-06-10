@@ -5,11 +5,8 @@ __pycache__/
 venv/
 .venv/
 
-# Output directories for synthesis, sta, drc, lvs
-synth_output/
-sta_output/
-drc_output/
-lvs_output/
+# Unified outputs directory
+outputs/
 
 # Waveform files and simulation traces
 *.vcd

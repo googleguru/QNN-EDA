@@ -35,8 +35,8 @@ proc ensure_dir {path} {
     }
 }
 
-ensure_dir "drc_output"
-ensure_dir "lvs_output"
+ensure_dir "outputs/drc"
+ensure_dir "outputs/lvs"
 
 #===============================================================================
 #  PART 1 — MAGIC DRC
@@ -80,9 +80,9 @@ puts "INFO: DRC violation count = $drc_count"
 # ------------------------------------------------------------------
 # 1.5  Export DRC results to a report file
 # ------------------------------------------------------------------
-puts "INFO: Writing DRC report to drc_output/drc_report.txt …"
+puts "INFO: Writing DRC report to outputs/drc/drc_report.txt …"
 
-set drc_fp [open "drc_output/drc_report.txt" w]
+set drc_fp [open "outputs/drc/drc_report.txt" w]
 puts $drc_fp "========================================================================"
 puts $drc_fp "  DRC Report — MOS 6502 Core (SkyWater SKY130)"
 puts $drc_fp "  Generated: [clock format [clock seconds] -format {%Y-%m-%d %H:%M:%S}]"
@@ -130,9 +130,9 @@ extract all
 
 puts "INFO: Converting .ext to SPICE (LVS mode) …"
 ext2spice lvs
-ext2spice -o lvs_output/mos6502_layout.spice
+ext2spice -o outputs/lvs/mos6502_layout.spice
 
-puts "INFO: Layout SPICE netlist written to lvs_output/mos6502_layout.spice"
+puts "INFO: Layout SPICE netlist written to outputs/lvs/mos6502_layout.spice"
 
 #===============================================================================
 #  PART 2 — NETGEN LVS
@@ -145,18 +145,18 @@ puts ""
 
 # Close Magic's interactive session; we will invoke Netgen externally.
 puts "INFO: Launching Netgen LVS comparison …"
-puts "       Layout  : lvs_output/mos6502_layout.spice  (cell mos6502_core)"
-puts "       Schematic: synth_output/mos6502_synth.v     (cell mos6502_core)"
+puts "       Layout  : outputs/lvs/mos6502_layout.spice  (cell mos6502_core)"
+puts "       Schematic: outputs/synthesis/mos6502_synth.v     (cell mos6502_core)"
 puts "       Setup   : sky130A_setup.tcl"
-puts "       Report  : lvs_output/lvs_report.txt"
+puts "       Report  : outputs/lvs/lvs_report.txt"
 puts ""
 
 # Build the Netgen command
 set netgen_cmd "netgen -batch lvs \
-    \"lvs_output/mos6502_layout.spice mos6502_core\" \
-    \"synth_output/mos6502_synth.v mos6502_core\" \
+    \"outputs/lvs/mos6502_layout.spice mos6502_core\" \
+    \"outputs/synthesis/mos6502_synth.v mos6502_core\" \
     sky130A_setup.tcl \
-    lvs_output/lvs_report.txt \
+    outputs/lvs/lvs_report.txt \
     -json"
 
 puts "INFO: Executing — $netgen_cmd"
@@ -175,8 +175,8 @@ if {[catch {exec {*}$netgen_cmd} netgen_result]} {
 # Parse the LVS report for a quick pass/fail summary
 # ------------------------------------------------------------------
 set lvs_status "UNKNOWN"
-if {[file exists "lvs_output/lvs_report.txt"]} {
-    set lvs_fp [open "lvs_output/lvs_report.txt" r]
+if {[file exists "outputs/lvs/lvs_report.txt"]} {
+    set lvs_fp [open "outputs/lvs/lvs_report.txt" r]
     set lvs_contents [read $lvs_fp]
     close $lvs_fp
 
@@ -208,10 +208,10 @@ if {$drc_count == 0} {
 }
 puts [format "  %-30s : %s" "LVS Status" $lvs_status]
 puts ""
-puts "  DRC Report : drc_output/drc_report.txt"
-puts "  LVS Report : lvs_output/lvs_report.txt"
-puts "  LVS JSON   : lvs_output/lvs_report.txt.json"
-puts "  Layout SPICE: lvs_output/mos6502_layout.spice"
+puts "  DRC Report : outputs/drc/drc_report.txt"
+puts "  LVS Report : outputs/lvs/lvs_report.txt"
+puts "  LVS JSON   : outputs/lvs/lvs_report.txt.json"
+puts "  Layout SPICE: outputs/lvs/mos6502_layout.spice"
 puts ""
 puts "========================================================================"
 puts "  Physical Verification Complete"

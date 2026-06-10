@@ -69,7 +69,7 @@ stat -liberty sky130_fd_sc_hd__tt_025C_1v80.lib
 #   BLIF netlist        - For place-and-route tools (e.g., VPR, nextpnr)
 #   SVG schematic       - Visual diagram of the synthesized circuit
 # ----------------------------------------------------------------------------
-write_verilog -noattr synth_output/mos6502_synth.v
-write_json synth_output/mos6502_synth.json
-write_blif synth_output/mos6502_synth.blif
-show -format svg -prefix synth_output/mos6502_schematic
+write_verilog -noattr outputs/synthesis/mos6502_synth.v
+write_json outputs/synthesis/mos6502_synth.json
+write_blif outputs/synthesis/mos6502_synth.blif
+show -format svg -prefix outputs/synthesis/mos6502_schematic

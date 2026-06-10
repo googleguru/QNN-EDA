@@ -67,11 +67,12 @@ tag() {
 #===============================================================================
 banner "Step 0: Creating Output Directories"
 
-mkdir -p drc_output lvs_output sta_output synth_output
-echo "  drc_output/"
-echo "  lvs_output/"
-echo "  sta_output/"
-echo "  synth_output/"
+mkdir -p outputs/synthesis outputs/timing outputs/drc outputs/lvs outputs/sim
+echo "  outputs/synthesis/"
+echo "  outputs/timing/"
+echo "  outputs/drc/"
+echo "  outputs/lvs/"
+echo "  outputs/sim/"
 echo ""
 echo "INFO: Directories ready."
 
@@ -81,14 +82,14 @@ echo "INFO: Directories ready."
 banner "Step 1: Yosys RTL Synthesis"
 
 if command -v yosys &>/dev/null; then
-    if yosys -s synth.ys 2>&1 | tee synth_output/yosys.log; then
+    if yosys -s synth.ys 2>&1 | tee outputs/synthesis/yosys.log; then
         STATUS_YOSYS=0
         echo ""
         echo -e "${GREEN}INFO: Yosys synthesis completed successfully.${NC}"
     else
         STATUS_YOSYS=1
         echo ""
-        echo -e "${RED}ERROR: Yosys synthesis failed. See synth_output/yosys.log${NC}"
+        echo -e "${RED}ERROR: Yosys synthesis failed. See outputs/synthesis/yosys.log${NC}"
     fi
 else
     STATUS_YOSYS=1
@@ -101,16 +102,16 @@ fi
 banner "Step 2: Icarus Verilog Simulation"
 
 if command -v iverilog &>/dev/null; then
-    if iverilog -o mos6502_sim mos6502_core.v mos6502_tb.v; then
+    if iverilog -o outputs/sim/mos6502_sim mos6502_core.v mos6502_tb.v; then
         echo "INFO: Compilation successful — running simulation …"
-        if vvp mos6502_sim 2>&1 | tee synth_output/sim.log; then
+        if vvp outputs/sim/mos6502_sim 2>&1 | tee outputs/sim/sim.log; then
             STATUS_SIM=0
             echo ""
             echo -e "${GREEN}INFO: Simulation completed successfully.${NC}"
         else
             STATUS_SIM=1
             echo ""
-            echo -e "${RED}ERROR: VVP simulation failed. See synth_output/sim.log${NC}"
+            echo -e "${RED}ERROR: VVP simulation failed. See outputs/sim/sim.log${NC}"
         fi
     else
         STATUS_SIM=1
@@ -127,14 +128,14 @@ fi
 banner "Step 3: OpenSTA Timing Analysis"
 
 if command -v sta &>/dev/null; then
-    if sta sta.tcl 2>&1 | tee sta_output/sta.log; then
+    if sta sta.tcl 2>&1 | tee outputs/timing/sta.log; then
         STATUS_STA=0
         echo ""
         echo -e "${GREEN}INFO: STA completed successfully.${NC}"
     else
         STATUS_STA=1
         echo ""
-        echo -e "${RED}ERROR: STA failed. See sta_output/sta.log${NC}"
+        echo -e "${RED}ERROR: STA failed. See outputs/timing/sta.log${NC}"
     fi
 else
     STATUS_STA=1
@@ -147,14 +148,14 @@ fi
 banner "Step 4: Ngspice Clock-Buffer Simulation"
 
 if command -v ngspice &>/dev/null; then
-    if ngspice -b clk_buffer_sim.sp 2>&1 | tee synth_output/ngspice.log; then
+    if ngspice -b clk_buffer_sim.sp 2>&1 | tee outputs/sim/ngspice.log; then
         STATUS_NGSPICE=0
         echo ""
         echo -e "${GREEN}INFO: Ngspice simulation completed successfully.${NC}"
     else
         STATUS_NGSPICE=1
         echo ""
-        echo -e "${RED}ERROR: Ngspice failed. See synth_output/ngspice.log${NC}"
+        echo -e "${RED}ERROR: Ngspice failed. See outputs/sim/ngspice.log${NC}"
     fi
 else
     STATUS_NGSPICE=1
@@ -167,14 +168,14 @@ fi
 banner "Step 5: Magic DRC / Extraction / LVS"
 
 if command -v magic &>/dev/null; then
-    if magic -dnull -noconsole -T sky130A run_drc_lvs.tcl 2>&1 | tee drc_output/magic.log; then
+    if magic -dnull -noconsole -T sky130A run_drc_lvs.tcl 2>&1 | tee outputs/drc/magic.log; then
         STATUS_DRC_LVS=0
         echo ""
         echo -e "${GREEN}INFO: Magic DRC/LVS flow completed.${NC}"
 
         # Quick DRC pass/fail parse
-        if [ -f "drc_output/drc_report.txt" ]; then
-            if grep -q "DRC CLEAN" drc_output/drc_report.txt; then
+        if [ -f "outputs/drc/drc_report.txt" ]; then
+            if grep -q "DRC CLEAN" outputs/drc/drc_report.txt; then
                 echo -e "  DRC : ${GREEN}CLEAN${NC}"
             else
                 echo -e "  DRC : ${RED}VIOLATIONS FOUND${NC}"
@@ -183,8 +184,8 @@ if command -v magic &>/dev/null; then
         fi
 
         # Quick LVS pass/fail parse
-        if [ -f "lvs_output/lvs_report.txt" ]; then
-            if grep -q "Circuits match uniquely" lvs_output/lvs_report.txt; then
+        if [ -f "outputs/lvs/lvs_report.txt" ]; then
+            if grep -q "Circuits match uniquely" outputs/lvs/lvs_report.txt; then
                 echo -e "  LVS : ${GREEN}MATCH${NC}"
             else
                 echo -e "  LVS : ${RED}MISMATCH${NC}"
@@ -194,7 +195,7 @@ if command -v magic &>/dev/null; then
     else
         STATUS_DRC_LVS=1
         echo ""
-        echo -e "${RED}ERROR: Magic DRC/LVS failed. See drc_output/magic.log${NC}"
+        echo -e "${RED}ERROR: Magic DRC/LVS failed. See outputs/drc/magic.log${NC}"
     fi
 else
     STATUS_DRC_LVS=1
@@ -210,11 +211,11 @@ echo -e "${BOLD}  VERIFICATION SUMMARY — MOS 6502 Core (SkyWater SKY130)${NC}"
 echo -e "${BOLD}========================================================================${NC}"
 echo ""
 
-tag $STATUS_YOSYS   "Yosys Synthesis        → synth_output/yosys.log"
-tag $STATUS_SIM     "Icarus Verilog Sim     → synth_output/sim.log"
-tag $STATUS_STA     "OpenSTA Timing         → sta_output/sta.log"
-tag $STATUS_NGSPICE "Ngspice Analog Sim     → synth_output/ngspice.log"
-tag $STATUS_DRC_LVS "Magic DRC / Netgen LVS → drc_output/ & lvs_output/"
+tag $STATUS_YOSYS   "Yosys Synthesis        → outputs/synthesis/yosys.log"
+tag $STATUS_SIM     "Icarus Verilog Sim     → outputs/sim/sim.log"
+tag $STATUS_STA     "OpenSTA Timing         → outputs/timing/sta.log"
+tag $STATUS_NGSPICE "Ngspice Analog Sim     → outputs/sim/ngspice.log"
+tag $STATUS_DRC_LVS "Magic DRC / Netgen LVS → outputs/drc/ & outputs/lvs/"
 
 echo ""
 

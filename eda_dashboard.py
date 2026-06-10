@@ -23,7 +23,14 @@ except ImportError:
 # Configuration
 # ---------------------------------------------------------------------------
 DESIGN_DIR = os.path.dirname(os.path.abspath(__file__))
-OUTPUT_DIRS = ["synth_output", "sta_output", "drc_output", "lvs_output"]
+OUTPUT_DIRS = [
+    "outputs",
+    "outputs/synthesis",
+    "outputs/timing",
+    "outputs/drc",
+    "outputs/lvs",
+    "outputs/sim"
+]
 
 for d in OUTPUT_DIRS:
     os.makedirs(os.path.join(DESIGN_DIR, d), exist_ok=True)
@@ -208,12 +215,12 @@ def run_qnn():
     congestion = []
 
     # Run QAOA Placer
-    qnn_cmd = f"{sys.executable} qnn_engine.py --mode place --def mock.def --out synth_output/qnn_placed.def"
+    qnn_cmd = f"{sys.executable} qnn_engine.py --mode place --def mock.def --out outputs/synthesis/qnn_placed.def"
     res = run_tool(qnn_cmd)
     log_lines.append(f"[INFO] Running QNN QAOA Placer...\n{res['log']}")
 
     # Parse placements from DEF output
-    placed_def = os.path.join(DESIGN_DIR, "synth_output", "qnn_placed.def")
+    placed_def = os.path.join(DESIGN_DIR, "outputs", "synthesis", "qnn_placed.def")
     if os.path.exists(placed_def):
         with open(placed_def, 'r') as f:
             for line in f:
@@ -239,18 +246,18 @@ def run_qnn():
         }
 
     # Run QCNN Congestion Predictor
-    cong_cmd = f"{sys.executable} qnn_engine.py --mode predict_congestion --def mock.def --out synth_output/congestion.json"
+    cong_cmd = f"{sys.executable} qnn_engine.py --mode predict_congestion --def mock.def --out outputs/synthesis/congestion.json"
     res2 = run_tool(cong_cmd)
     log_lines.append(f"\n[INFO] Running QNN QCNN Congestion Predictor...\n{res2['log']}")
 
-    cong_file = os.path.join(DESIGN_DIR, "synth_output", "congestion.json")
+    cong_file = os.path.join(DESIGN_DIR, "outputs", "synthesis", "congestion.json")
     if os.path.exists(cong_file):
         with open(cong_file, 'r') as f:
             data = json.load(f)
             congestion = data.get("congestion_heatmap", [])
 
     # Run VQE CTS
-    cts_cmd = f"{sys.executable} qnn_engine.py --mode cts_skew --def mock.def --out synth_output/vqe_cts.tcl"
+    cts_cmd = f"{sys.executable} qnn_engine.py --mode cts_skew --def mock.def --out outputs/synthesis/vqe_cts.tcl"
     res3 = run_tool(cts_cmd)
     log_lines.append(f"\n[INFO] Running VQE CTS Skew Minimizer...\n{res3['log']}")
 
@@ -295,8 +302,8 @@ def run_signoff():
 
     if check_tool("netgen"):
         res = run_tool(
-            'netgen -batch lvs "lvs_output/mos6502_layout.spice mos6502_core" '
-            '"synth_output/mos6502_synth.v mos6502_core" sky130A_setup.tcl lvs_output/lvs_report.txt',
+            'netgen -batch lvs "outputs/lvs/mos6502_layout.spice mos6502_core" '
+            '"outputs/synthesis/mos6502_synth.v mos6502_core" sky130A_setup.tcl outputs/lvs/lvs_report.txt',
             timeout=300
         )
         lvs_log_lines.append(res["log"])
@@ -400,8 +407,8 @@ def _mock_synthesis_log():
         "",
         "   Chip area for module 'mos6502_core': 4826.4",
         "",
-        "[INFO] Netlist written to synth_output/mos6502_synth.v",
-        "[INFO] JSON written to synth_output/mos6502_synth.json",
+        "[INFO] Netlist written to outputs/synthesis/mos6502_synth.v",
+        "[INFO] JSON written to outputs/synthesis/mos6502_synth.json",
     ])
 
 
@@ -481,8 +488,8 @@ def _mock_drc_log():
 def _mock_lvs_log():
     return "\n".join([
         "[INFO] === Netgen LVS Check (Mock Mode) ===",
-        "[INFO] Layout netlist: lvs_output/mos6502_layout.spice",
-        "[INFO] Schematic netlist: synth_output/mos6502_synth.v",
+        "[INFO] Layout netlist: outputs/lvs/mos6502_layout.spice",
+        "[INFO] Schematic netlist: outputs/synthesis/mos6502_synth.v",
         "",
         "  Comparing cells: mos6502_core",
         "  Subcircuit summary:",
