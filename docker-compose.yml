@@ -1,0 +1,27 @@
+version: '3.8'
+
+services:
+  eda_dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: mos6502_qnn_eda
+    ports:
+      # Expose the Flask dashboard GUI to the host browser
+      - "5000:5000"
+    volumes:
+      # Mount the local workspace into the container
+      - .:/workspace
+    environment:
+      - DESIGN_DIR=/workspace
+      - PDK_ROOT=/pdk
+      - FLASK_ENV=production
+    stdin_open: true
+    tty: true
+    # Health check to verify dashboard is running
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/api/status"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s

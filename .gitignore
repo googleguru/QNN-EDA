@@ -1,0 +1,31 @@
+# Python files
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.venv/
+
+# Output directories for synthesis, sta, drc, lvs
+synth_output/
+sta_output/
+drc_output/
+lvs_output/
+
+# Waveform files and simulation traces
+*.vcd
+*.csv
+*clk_buffer_results.txt
+*clk_buffer_sim.log
+
+# Simulation binaries
+mos6502_sim
+mos6502_sim.exe
+obj_dir/
+
+# Log files
+*.log
+lsf.log
+
+# Operating System files
+.DS_Store
+Thumbs.db

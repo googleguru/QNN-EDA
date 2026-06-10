@@ -1,0 +1,75 @@
+# ============================================================================
+# Yosys Synthesis Script for MOS 6502 Microprocessor Core
+# Target: SkyWater 130nm PDK (sky130_fd_sc_hd)
+# ============================================================================
+
+# ----------------------------------------------------------------------------
+# Step 1: Read RTL Source
+# Read the Verilog source file containing the mos6502_core module.
+# ----------------------------------------------------------------------------
+read_verilog mos6502_core.v
+
+# ----------------------------------------------------------------------------
+# Step 2: Elaborate and Set Top Module
+# Establish the design hierarchy with mos6502_core as the top-level module.
+# This resolves all module instantiations and removes unused modules.
+# ----------------------------------------------------------------------------
+hierarchy -top mos6502_core
+
+# ----------------------------------------------------------------------------
+# Step 3: Synthesis Passes
+# Run the standard synthesis passes to convert behavioral RTL into a
+# technology-independent gate-level netlist.
+#
+#   proc     - Convert processes (always blocks) to multiplexers and FFs
+#   opt      - Perform general optimizations (const folding, dead code removal)
+#   fsm      - Extract and optimize finite state machines
+#   memory   - Map memory blocks (arrays) to address decoders and flip-flops
+#   techmap  - Map generic cells to technology-independent gate primitives
+# ----------------------------------------------------------------------------
+proc; opt
+fsm; opt
+memory; opt
+techmap; opt
+
+# ----------------------------------------------------------------------------
+# Step 4: Technology Mapping to SkyWater 130nm Standard Cells
+# Map flip-flops and combinational logic to sky130_fd_sc_hd cells using
+# the typical corner liberty file (TT, 25°C, 1.80V).
+#
+# NOTE: If the liberty file (sky130_fd_sc_hd__tt_025C_1v80.lib) is not
+# present in the working directory, comment out the dfflibmap and abc
+# commands below. The script will still produce a valid generic techmap
+# netlist without these steps.
+# ----------------------------------------------------------------------------
+dfflibmap -liberty sky130_fd_sc_hd__tt_025C_1v80.lib
+abc -liberty sky130_fd_sc_hd__tt_025C_1v80.lib
+
+# ----------------------------------------------------------------------------
+# Step 5: Post-Mapping Cleanup
+# Remove unused cells and wires, then purge all unused signals to produce
+# a clean, minimal netlist.
+# ----------------------------------------------------------------------------
+clean
+opt_clean -purge
+
+# ----------------------------------------------------------------------------
+# Step 6: Print Design Statistics
+# Report cell counts, wire counts, and area estimates using the liberty
+# file for accurate cell area information.
+# ----------------------------------------------------------------------------
+stat -liberty sky130_fd_sc_hd__tt_025C_1v80.lib
+
+# ----------------------------------------------------------------------------
+# Step 7: Write Outputs
+# Export the synthesized netlist in multiple formats for downstream tools.
+#
+#   Gate-level Verilog  - For simulation and STA (OpenSTA / PrimeTime)
+#   JSON netlist        - For netlist viewers and custom EDA tool flows
+#   BLIF netlist        - For place-and-route tools (e.g., VPR, nextpnr)
+#   SVG schematic       - Visual diagram of the synthesized circuit
+# ----------------------------------------------------------------------------
+write_verilog -noattr synth_output/mos6502_synth.v
+write_json synth_output/mos6502_synth.json
+write_blif synth_output/mos6502_synth.blif
+show -format svg -prefix synth_output/mos6502_schematic

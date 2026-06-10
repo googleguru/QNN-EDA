@@ -1,0 +1,27 @@
+VERSION 5.8 ;
+DIVIDERCHAR "/" ;
+BUSBITCHARS "[]" ;
+DESIGN mos6502_core ;
+UNITS DISTANCE MICRONS 1000 ;
+DIEAREA ( 0 0 ) ( 5000 5000 ) ;
+COMPONENTS 4 ;
+ - u_rom_macro ROM_128x8 + PLACED ( 3500 1000 ) N ;
+ - u_alu_datapath ALU_8bit + PLACED ( 1000 1000 ) N ;
+ - u_reg_a REG_8bit + PLACED ( 500 600 ) N ;
+ - u_reg_x REG_8bit + PLACED ( 800 900 ) N ;
+END COMPONENTS
+NETS 3 ;
+ - n_rom2alu
+   ( u_rom_macro data )
+   ( u_alu_datapath in_a )
+ ;
+ - n_alu2reg
+   ( u_alu_datapath out )
+   ( u_reg_a in )
+ ;
+ - n_reg2alu
+   ( u_reg_a out )
+   ( u_alu_datapath in_b )
+ ;
+END NETS
+END DESIGN

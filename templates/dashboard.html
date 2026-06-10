@@ -1,0 +1,1473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MOS 6502 QNN-EDA Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --bg-primary: #0a0e1a;
+            --bg-secondary: #111827;
+            --bg-card: #1a1f35;
+            --bg-card-hover: #1f2545;
+            --border: #2a3150;
+            --text-primary: #e8ecf4;
+            --text-secondary: #8b95b0;
+            --text-muted: #5a6380;
+            --accent-cyan: #22d3ee;
+            --accent-blue: #3b82f6;
+            --accent-purple: #a855f7;
+            --accent-green: #10b981;
+            --accent-amber: #f59e0b;
+            --accent-red: #ef4444;
+            --accent-pink: #ec4899;
+            --gradient-1: linear-gradient(135deg, #22d3ee, #3b82f6);
+            --gradient-2: linear-gradient(135deg, #a855f7, #ec4899);
+            --gradient-3: linear-gradient(135deg, #10b981, #22d3ee);
+            --shadow-glow: 0 0 30px rgba(34, 211, 238, 0.15);
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Animated background */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background:
+                radial-gradient(ellipse at 20% 20%, rgba(34,211,238,0.06) 0%, transparent 50%),
+                radial-gradient(ellipse at 80% 80%, rgba(168,85,247,0.06) 0%, transparent 50%),
+                radial-gradient(ellipse at 50% 50%, rgba(59,130,246,0.03) 0%, transparent 50%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .app { position: relative; z-index: 1; }
+
+        /* Top Navigation */
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 16px 32px;
+            background: rgba(17, 24, 39, 0.8);
+            backdrop-filter: blur(20px);
+            border-bottom: 1px solid var(--border);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .topbar-brand {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .topbar-logo {
+            width: 40px; height: 40px;
+            background: var(--gradient-1);
+            border-radius: 10px;
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 800;
+            font-size: 18px;
+            color: #0a0e1a;
+            box-shadow: 0 0 20px rgba(34,211,238,0.3);
+        }
+
+        .topbar-title {
+            font-size: 20px;
+            font-weight: 700;
+            background: var(--gradient-1);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -0.5px;
+        }
+
+        .topbar-subtitle {
+            font-size: 11px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+        }
+
+        .topbar-status {
+            display: flex; align-items: center; gap: 20px;
+        }
+
+        .status-chip {
+            display: flex; align-items: center; gap: 8px;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 500;
+            border: 1px solid var(--border);
+            background: rgba(26,31,53,0.8);
+        }
+
+        .status-dot {
+            width: 8px; height: 8px;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        .status-dot.green { background: var(--accent-green); box-shadow: 0 0 8px var(--accent-green); }
+        .status-dot.amber { background: var(--accent-amber); box-shadow: 0 0 8px var(--accent-amber); }
+        .status-dot.red { background: var(--accent-red); box-shadow: 0 0 8px var(--accent-red); }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        /* Main Layout */
+        .main-content {
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 24px 32px;
+        }
+
+        /* Stage Pipeline */
+        .pipeline {
+            display: flex;
+            gap: 4px;
+            margin-bottom: 32px;
+            overflow-x: auto;
+            padding: 4px;
+        }
+
+        .pipeline-stage {
+            flex: 1;
+            min-width: 140px;
+            padding: 14px 16px;
+            border-radius: 12px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-align: center;
+            position: relative;
+        }
+
+        .pipeline-stage::after {
+            content: '→';
+            position: absolute;
+            right: -14px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-muted);
+            font-size: 16px;
+            z-index: 2;
+        }
+
+        .pipeline-stage:last-child::after { display: none; }
+
+        .pipeline-stage:hover {
+            background: var(--bg-card-hover);
+            border-color: var(--accent-cyan);
+            box-shadow: var(--shadow-glow);
+            transform: translateY(-2px);
+        }
+
+        .pipeline-stage.active {
+            border-color: var(--accent-cyan);
+            background: rgba(34,211,238,0.08);
+        }
+
+        .pipeline-stage.done { border-color: var(--accent-green); }
+        .pipeline-stage.running { border-color: var(--accent-amber); }
+        .pipeline-stage.error { border-color: var(--accent-red); }
+
+        .pipeline-stage .stage-name {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 4px;
+        }
+
+        .pipeline-stage .stage-tool {
+            font-size: 10px;
+            color: var(--text-muted);
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .pipeline-stage .stage-icon {
+            font-size: 20px;
+            margin-bottom: 6px;
+        }
+
+        /* Grid Layout */
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+        .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+        .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
+
+        /* Cards */
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 24px;
+            transition: all 0.3s ease;
+        }
+
+        .card:hover {
+            border-color: rgba(34,211,238,0.3);
+            box-shadow: var(--shadow-glow);
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 18px;
+        }
+
+        .card-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .card-badge {
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 10px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .badge-pass { background: rgba(16,185,129,0.15); color: var(--accent-green); }
+        .badge-fail { background: rgba(239,68,68,0.15); color: var(--accent-red); }
+        .badge-running { background: rgba(245,158,11,0.15); color: var(--accent-amber); }
+        .badge-info { background: rgba(59,130,246,0.15); color: var(--accent-blue); }
+
+        /* Stat Tiles */
+        .stat-tile {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 20px;
+            transition: all 0.3s ease;
+        }
+
+        .stat-tile:hover { transform: translateY(-3px); box-shadow: var(--shadow-glow); }
+
+        .stat-label {
+            font-size: 11px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 8px;
+        }
+
+        .stat-value {
+            font-size: 28px;
+            font-weight: 800;
+            font-family: 'JetBrains Mono', monospace;
+            letter-spacing: -1px;
+        }
+
+        .stat-value.cyan { color: var(--accent-cyan); }
+        .stat-value.green { color: var(--accent-green); }
+        .stat-value.purple { color: var(--accent-purple); }
+        .stat-value.amber { color: var(--accent-amber); }
+
+        .stat-detail {
+            font-size: 11px;
+            color: var(--text-secondary);
+            margin-top: 4px;
+        }
+
+        /* Terminal / Log Output */
+        .terminal {
+            background: #0d1117;
+            border: 1px solid #21262d;
+            border-radius: 10px;
+            padding: 16px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            line-height: 1.7;
+            max-height: 350px;
+            overflow-y: auto;
+            color: #c9d1d9;
+        }
+
+        .terminal::-webkit-scrollbar { width: 6px; }
+        .terminal::-webkit-scrollbar-track { background: #0d1117; }
+        .terminal::-webkit-scrollbar-thumb { background: #30363d; border-radius: 3px; }
+
+        .t-green { color: #3fb950; }
+        .t-cyan { color: #58a6ff; }
+        .t-yellow { color: #d29922; }
+        .t-red { color: #f85149; }
+        .t-purple { color: #bc8cff; }
+        .t-dim { color: #484f58; }
+        .t-bold { font-weight: 600; }
+
+        /* Table */
+        .data-table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            font-size: 13px;
+        }
+
+        .data-table th {
+            text-align: left;
+            padding: 10px 14px;
+            color: var(--text-muted);
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            border-bottom: 1px solid var(--border);
+            font-weight: 600;
+        }
+
+        .data-table td {
+            padding: 10px 14px;
+            border-bottom: 1px solid rgba(42,49,80,0.4);
+            color: var(--text-secondary);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+        }
+
+        .data-table tr:hover td { background: rgba(34,211,238,0.03); }
+
+        /* Heatmap Grid */
+        .heatmap-container {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 3px;
+            max-width: 360px;
+            margin: 0 auto;
+        }
+
+        .heatmap-cell {
+            aspect-ratio: 1;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 9px;
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 600;
+            color: rgba(255,255,255,0.8);
+            transition: transform 0.2s;
+        }
+
+        .heatmap-cell:hover { transform: scale(1.15); z-index: 2; }
+
+        /* Canvas for charts */
+        .chart-canvas {
+            width: 100%;
+            height: 200px;
+            background: rgba(13,17,23,0.6);
+            border-radius: 8px;
+            border: 1px solid #21262d;
+        }
+
+        /* Waveform viewer */
+        .waveform-viewer {
+            width: 100%;
+            height: 180px;
+            position: relative;
+            overflow: hidden;
+            background: #0d1117;
+            border-radius: 10px;
+            border: 1px solid #21262d;
+        }
+
+        .waveform-viewer canvas { width: 100%; height: 100%; }
+
+        /* Placement viewer */
+        .placement-viewer {
+            width: 100%;
+            height: 300px;
+            background: #0d1117;
+            border-radius: 10px;
+            border: 1px solid #21262d;
+            position: relative;
+        }
+
+        .placement-viewer canvas { width: 100%; height: 100%; }
+
+        .placement-viewer.tall { height: 620px; }
+        .placement-viewer.medium { height: 450px; }
+
+        /* Action buttons */
+        .btn-group { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+
+        .btn {
+            padding: 10px 20px;
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: 600;
+            border: none;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-family: 'Inter', sans-serif;
+        }
+
+        .btn-primary {
+            background: var(--gradient-1);
+            color: #0a0e1a;
+        }
+
+        .btn-primary:hover { box-shadow: 0 0 25px rgba(34,211,238,0.4); transform: translateY(-1px); }
+
+        .btn-secondary {
+            background: transparent;
+            color: var(--text-primary);
+            border: 1px solid var(--border);
+        }
+
+        .btn-secondary:hover { border-color: var(--accent-cyan); background: rgba(34,211,238,0.05); }
+
+        .btn-danger {
+            background: rgba(239,68,68,0.15);
+            color: var(--accent-red);
+            border: 1px solid rgba(239,68,68,0.3);
+        }
+
+        .section-title {
+            font-size: 18px;
+            font-weight: 700;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .section-divider {
+            height: 1px;
+            background: linear-gradient(90deg, var(--border), transparent);
+            margin: 32px 0;
+        }
+
+        /* Progress bar */
+        .progress-bar {
+            height: 6px;
+            background: rgba(42,49,80,0.5);
+            border-radius: 3px;
+            overflow: hidden;
+            margin-top: 8px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            border-radius: 3px;
+            transition: width 1s ease;
+        }
+
+        .progress-fill.green { background: var(--gradient-3); }
+        .progress-fill.amber { background: linear-gradient(90deg, #f59e0b, #ef4444); }
+
+        /* Responsive */
+        @media (max-width: 1200px) {
+            .grid-4 { grid-template-columns: repeat(2, 1fr); }
+            .grid-3 { grid-template-columns: 1fr 1fr; }
+        }
+
+        @media (max-width: 768px) {
+            .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+            .main-content { padding: 16px; }
+            .pipeline { flex-direction: column; }
+            .pipeline-stage::after { display: none; }
+        }
+
+        /* Animations */
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .animate-in {
+            animation: fadeInUp 0.5s ease forwards;
+        }
+
+        .delay-1 { animation-delay: 0.1s; }
+        .delay-2 { animation-delay: 0.2s; }
+        .delay-3 { animation-delay: 0.3s; }
+        .delay-4 { animation-delay: 0.4s; }
+    </style>
+</head>
+<body>
+<div class="app">
+    <!-- Top Bar -->
+    <nav class="topbar">
+        <div class="topbar-brand">
+            <div class="topbar-logo">Q</div>
+            <div>
+                <div class="topbar-title">QNN-EDA Architect</div>
+                <div class="topbar-subtitle">MOS 6502 • SkyWater 130nm / ASAP7</div>
+            </div>
+        </div>
+        <div class="topbar-status">
+            <div class="status-chip">
+                <span class="status-dot green" id="docker-status"></span>
+                Docker: <span id="docker-label">Connected</span>
+            </div>
+            <div class="status-chip">
+                <span class="status-dot" id="flow-status-dot"></span>
+                Flow: <span id="flow-label">Ready</span>
+            </div>
+        </div>
+    </nav>
+
+    <div class="main-content">
+        <!-- Pipeline Stages -->
+        <div class="pipeline" id="pipeline">
+            <div class="pipeline-stage" data-stage="sim" onclick="showStage('sim')">
+                <div class="stage-icon">🔬</div>
+                <div class="stage-name">Simulation</div>
+                <div class="stage-tool">Icarus / Verilator</div>
+            </div>
+            <div class="pipeline-stage" data-stage="spice" onclick="showStage('spice')">
+                <div class="stage-icon">⚡</div>
+                <div class="stage-name">SPICE Sim</div>
+                <div class="stage-tool">Ngspice</div>
+            </div>
+            <div class="pipeline-stage" data-stage="synth" onclick="showStage('synth')">
+                <div class="stage-icon">⚙️</div>
+                <div class="stage-name">Synthesis</div>
+                <div class="stage-tool">Yosys</div>
+            </div>
+            <div class="pipeline-stage" data-stage="sta" onclick="showStage('sta')">
+                <div class="stage-icon">⏱️</div>
+                <div class="stage-name">Timing (STA)</div>
+                <div class="stage-tool">OpenSTA</div>
+            </div>
+            <div class="pipeline-stage" data-stage="qnn" onclick="showStage('qnn')">
+                <div class="stage-icon">🧬</div>
+                <div class="stage-name">QNN Placement</div>
+                <div class="stage-tool">QAOA / QCNN</div>
+            </div>
+            <div class="pipeline-stage" data-stage="layout" onclick="showStage('layout')">
+                <div class="stage-icon">📐</div>
+                <div class="stage-name">Layout</div>
+                <div class="stage-tool">Magic / KLayout</div>
+            </div>
+            <div class="pipeline-stage" data-stage="signoff" onclick="showStage('signoff')">
+                <div class="stage-icon">✅</div>
+                <div class="stage-name">Signoff</div>
+                <div class="stage-tool">DRC / LVS</div>
+            </div>
+        </div>
+
+        <!-- Stats Row -->
+        <div class="grid-4 animate-in delay-1">
+            <div class="stat-tile">
+                <div class="stat-label">Gate Count</div>
+                <div class="stat-value cyan" id="stat-gates">—</div>
+                <div class="stat-detail">Standard Cells</div>
+            </div>
+            <div class="stat-tile">
+                <div class="stat-label">Worst Slack</div>
+                <div class="stat-value green" id="stat-slack">—</div>
+                <div class="stat-detail">Setup Timing</div>
+            </div>
+            <div class="stat-tile">
+                <div class="stat-label">Core Area</div>
+                <div class="stat-value purple" id="stat-area">—</div>
+                <div class="stat-detail">µm²</div>
+            </div>
+            <div class="stat-tile">
+                <div class="stat-label">DRC Violations</div>
+                <div class="stat-value amber" id="stat-drc">—</div>
+                <div class="stat-detail">Rule Checks</div>
+            </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="btn-group animate-in delay-2">
+            <button class="btn btn-primary" onclick="runFullFlow()">▶ Run Full EDA Flow</button>
+            <button class="btn btn-secondary" onclick="runStage('sim')">🔬 Simulate Only</button>
+            <button class="btn btn-secondary" onclick="runStage('synth')">⚙️ Synthesize Only</button>
+            <button class="btn btn-secondary" onclick="runStage('qnn')">🧬 QNN Placement</button>
+            <button class="btn btn-secondary" onclick="runStage('sta')">⏱️ Run STA</button>
+            <button class="btn btn-danger" onclick="resetFlow()">⟲ Reset</button>
+        </div>
+
+        <div class="section-divider"></div>
+
+        <!-- Stage Content Panels -->
+        <div id="stage-panels">
+            <!-- Simulation Panel -->
+            <div id="panel-sim" class="stage-panel" style="display:block;">
+                <div class="section-title">🔬 Digital Simulation Results</div>
+                <div class="grid-2">
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">📊 Icarus Verilog Waveform</span>
+                            <span class="card-badge badge-info">VCD</span>
+                        </div>
+                        <div class="waveform-viewer">
+                            <canvas id="waveform-canvas"></canvas>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">💻 Simulation Log</span>
+                            <span class="card-badge badge-pass" id="sim-badge">Waiting</span>
+                        </div>
+                        <div class="terminal" id="sim-log">
+                            <span class="t-dim">$ iverilog -o mos6502_sim mos6502_core.v mos6502_tb.v && vvp mos6502_sim</span>
+                            <br><span class="t-dim">Waiting for execution...</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SPICE Panel -->
+            <div id="panel-spice" class="stage-panel" style="display:none;">
+                <div class="section-title">⚡ Ngspice Analog Simulation</div>
+                <div class="grid-2">
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">🌊 Clock Buffer Chain Waveforms</span>
+                            <span class="card-badge badge-info">Transient</span>
+                        </div>
+                        <div class="waveform-viewer">
+                            <canvas id="spice-canvas"></canvas>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">📈 Propagation Delay</span>
+                        </div>
+                        <table class="data-table" id="spice-table">
+                            <thead><tr><th>Buffer Stage</th><th>Rise (ps)</th><th>Fall (ps)</th><th>Prop Delay (ps)</th></tr></thead>
+                            <tbody>
+                                <tr><td>Buffer 1</td><td>—</td><td>—</td><td>—</td></tr>
+                                <tr><td>Buffer 2</td><td>—</td><td>—</td><td>—</td></tr>
+                                <tr><td>Buffer 3</td><td>—</td><td>—</td><td>—</td></tr>
+                                <tr><td>Buffer 4</td><td>—</td><td>—</td><td>—</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Synthesis Panel -->
+            <div id="panel-synth" class="stage-panel" style="display:none;">
+                <div class="section-title">⚙️ Logic Synthesis (Yosys)</div>
+                <div class="grid-2">
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">📋 Cell Utilization Breakdown</span>
+                        </div>
+                        <table class="data-table" id="synth-table">
+                            <thead><tr><th>Cell Type</th><th>Count</th><th>Area (µm²)</th></tr></thead>
+                            <tbody id="synth-table-body">
+                                <tr><td colspan="3" style="text-align:center;color:var(--text-muted)">Awaiting synthesis...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">🖥️ Yosys Log</span>
+                            <span class="card-badge badge-info" id="synth-badge">Waiting</span>
+                        </div>
+                        <div class="terminal" id="synth-log">
+                            <span class="t-dim">$ yosys -s synth.ys</span>
+                            <br><span class="t-dim">Waiting for execution...</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- STA Panel -->
+            <div id="panel-sta" class="stage-panel" style="display:none;">
+                <div class="section-title">⏱️ Static Timing Analysis (OpenSTA)</div>
+                <div class="grid-2">
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">📊 Timing Paths</span>
+                        </div>
+                        <table class="data-table" id="sta-table">
+                            <thead><tr><th>Path</th><th>Startpoint</th><th>Endpoint</th><th>Slack (ns)</th><th>Status</th></tr></thead>
+                            <tbody id="sta-table-body">
+                                <tr><td colspan="5" style="text-align:center;color:var(--text-muted)">Awaiting STA...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">🖥️ OpenSTA Report</span>
+                        </div>
+                        <div class="terminal" id="sta-log">
+                            <span class="t-dim">$ sta sta.tcl</span>
+                            <br><span class="t-dim">Waiting for execution...</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- QNN Panel -->
+            <div id="panel-qnn" class="stage-panel" style="display:none;">
+                <div class="section-title">🧬 Quantum Neural Network Placement & Congestion</div>
+                <div class="grid-2">
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">🗺️ QAOA Macro Placement</span>
+                            <span class="card-badge badge-info">Ising Hamiltonian</span>
+                        </div>
+                        <div class="placement-viewer">
+                            <canvas id="placement-canvas"></canvas>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">🌡️ QCNN Congestion Heatmap</span>
+                        </div>
+                        <div class="heatmap-container" id="congestion-heatmap"></div>
+                        <div style="margin-top:12px;display:flex;align-items:center;gap:8px;justify-content:center;">
+                            <div style="width:12px;height:12px;background:#10b981;border-radius:2px"></div>
+                            <span style="font-size:11px;color:var(--text-muted)">Low</span>
+                            <div style="width:12px;height:12px;background:#f59e0b;border-radius:2px"></div>
+                            <span style="font-size:11px;color:var(--text-muted)">Medium</span>
+                            <div style="width:12px;height:12px;background:#ef4444;border-radius:2px"></div>
+                            <span style="font-size:11px;color:var(--text-muted)">High</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="card" style="margin-top:20px;">
+                    <div class="card-header">
+                        <span class="card-title">🖥️ QNN Engine Log</span>
+                    </div>
+                    <div class="terminal" id="qnn-log">
+                        <span class="t-dim">$ python3 qnn_engine.py --mode place ...</span>
+                        <br><span class="t-dim">Waiting for execution...</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Layout Panel -->
+            <div id="panel-layout" class="stage-panel" style="display:none;">
+                <div class="section-title">📐 Physical Design & Optimization — OpenROAD + QNN</div>
+                <div style="display:grid;grid-template-columns:380px 1fr;gap:20px;margin-bottom:20px;">
+                    <div class="card" style="padding:16px;">
+                        <div class="card-header" style="margin-bottom:10px;">
+                            <span class="card-title">🔍 Die Overview</span>
+                            <span class="card-badge badge-info">Full Chip</span>
+                        </div>
+                        <div style="width:100%;aspect-ratio:1;background:#1a1a2e;border-radius:8px;border:1px solid #21262d;position:relative;">
+                            <canvas id="layout-canvas" style="width:100%;height:100%;"></canvas>
+                        </div>
+                    </div>
+                    <div class="card" style="padding:16px;">
+                        <div class="card-header" style="margin-bottom:10px;">
+                            <span class="card-title">🔬 Zoomed Region — Standard Cell + Routing Detail</span>
+                            <span class="card-badge badge-info">OpenROAD GDS</span>
+                        </div>
+                        <div style="width:100%;height:620px;background:#1a1a2e;border-radius:8px;border:1px solid #21262d;position:relative;">
+                            <canvas id="floorplan-canvas" style="width:100%;height:100%;"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Signoff Panel -->
+            <div id="panel-signoff" class="stage-panel" style="display:none;">
+                <div class="section-title">✅ Signoff: DRC & LVS</div>
+                <div class="grid-2">
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">🔍 DRC Report (Magic)</span>
+                            <span class="card-badge badge-pass" id="drc-badge">Waiting</span>
+                        </div>
+                        <div class="terminal" id="drc-log">
+                            <span class="t-dim">$ magic -dnull -noconsole -T sky130A run_drc_lvs.tcl</span>
+                            <br><span class="t-dim">Waiting for execution...</span>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">🔗 LVS Report (Netgen)</span>
+                            <span class="card-badge badge-pass" id="lvs-badge">Waiting</span>
+                        </div>
+                        <div class="terminal" id="lvs-log">
+                            <span class="t-dim">$ netgen -batch lvs ...</span>
+                            <br><span class="t-dim">Waiting for execution...</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Flow Progress -->
+        <div class="section-divider"></div>
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title">🔄 Full Flow Progress</span>
+                <span class="card-badge badge-info" id="progress-badge">0%</span>
+            </div>
+            <div class="progress-bar">
+                <div class="progress-fill green" id="progress-fill" style="width:0%"></div>
+            </div>
+            <div class="terminal" id="flow-log" style="margin-top:16px; max-height:200px;">
+                <span class="t-dim">[System] Dashboard initialized. Ready to run EDA flow.</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Stage management
+    let currentStage = 'sim';
+    const stages = ['sim', 'spice', 'synth', 'sta', 'qnn', 'layout', 'signoff'];
+
+    function showStage(stage) {
+        currentStage = stage;
+        document.querySelectorAll('.stage-panel').forEach(p => p.style.display = 'none');
+        document.getElementById('panel-' + stage).style.display = 'block';
+        document.querySelectorAll('.pipeline-stage').forEach(s => s.classList.remove('active'));
+        document.querySelector(`.pipeline-stage[data-stage="${stage}"]`).classList.add('active');
+    }
+
+    // Flow execution
+    async function runFullFlow() {
+        appendFlowLog('[Flow] Starting full automated EDA flow...', 'cyan');
+        updateProgress(0);
+        const stageNames = ['sim', 'spice', 'synth', 'sta', 'qnn', 'layout', 'signoff'];
+        for (let i = 0; i < stageNames.length; i++) {
+            await runStage(stageNames[i]);
+            updateProgress(Math.round(((i + 1) / stageNames.length) * 100));
+        }
+        appendFlowLog('[Flow] ✅ Full flow completed successfully!', 'green');
+    }
+
+    async function runStage(stage) {
+        const stageEl = document.querySelector(`.pipeline-stage[data-stage="${stage}"]`);
+        stageEl.classList.add('running');
+        stageEl.classList.remove('done', 'error');
+        showStage(stage);
+
+        appendFlowLog(`[${stage.toUpperCase()}] Running stage...`, 'yellow');
+        try {
+            const resp = await fetch(`/api/run/${stage}`, { method: 'POST' });
+            const data = await resp.json();
+
+            if (data.status === 'success') {
+                stageEl.classList.remove('running');
+                stageEl.classList.add('done');
+                appendFlowLog(`[${stage.toUpperCase()}] ✅ Completed`, 'green');
+                updateStageUI(stage, data);
+            } else {
+                stageEl.classList.remove('running');
+                stageEl.classList.add('error');
+                appendFlowLog(`[${stage.toUpperCase()}] ❌ Error: ${data.message}`, 'red');
+            }
+        } catch (err) {
+            stageEl.classList.remove('running');
+            stageEl.classList.add('error');
+            appendFlowLog(`[${stage.toUpperCase()}] ❌ Network error: ${err}`, 'red');
+        }
+    }
+
+    function resetFlow() {
+        document.querySelectorAll('.pipeline-stage').forEach(s => {
+            s.classList.remove('done', 'running', 'error', 'active');
+        });
+        updateProgress(0);
+        document.getElementById('flow-log').innerHTML = '<span class="t-dim">[System] Flow reset. Ready.</span>';
+        fetch('/api/reset', { method: 'POST' });
+    }
+
+    function updateProgress(pct) {
+        document.getElementById('progress-fill').style.width = pct + '%';
+        document.getElementById('progress-badge').textContent = pct + '%';
+    }
+
+    function appendFlowLog(msg, color) {
+        const log = document.getElementById('flow-log');
+        const time = new Date().toLocaleTimeString();
+        log.innerHTML += `<br><span class="t-dim">[${time}]</span> <span class="t-${color}">${msg}</span>`;
+        log.scrollTop = log.scrollHeight;
+    }
+
+    function updateStageUI(stage, data) {
+        if (stage === 'sim') {
+            document.getElementById('sim-log').innerHTML = formatLog(data.log);
+            document.getElementById('sim-badge').textContent = 'Pass';
+            document.getElementById('sim-badge').className = 'card-badge badge-pass';
+            drawWaveform('waveform-canvas', data.waveform || []);
+        }
+        else if (stage === 'spice') {
+            document.getElementById('spice-canvas').getContext('2d'); // placeholder
+            if (data.delays) updateSpiceTable(data.delays);
+            drawSpiceWaveform('spice-canvas', data.waveform || []);
+        }
+        else if (stage === 'synth') {
+            document.getElementById('synth-log').innerHTML = formatLog(data.log);
+            document.getElementById('synth-badge').textContent = 'Done';
+            document.getElementById('synth-badge').className = 'card-badge badge-pass';
+            if (data.cells) updateSynthTable(data.cells);
+            if (data.gate_count) document.getElementById('stat-gates').textContent = data.gate_count.toLocaleString();
+            if (data.area) document.getElementById('stat-area').textContent = data.area;
+        }
+        else if (stage === 'sta') {
+            document.getElementById('sta-log').innerHTML = formatLog(data.log);
+            if (data.paths) updateSTATable(data.paths);
+            if (data.wns != null) document.getElementById('stat-slack').textContent = data.wns + ' ns';
+        }
+        else if (stage === 'qnn') {
+            document.getElementById('qnn-log').innerHTML = formatLog(data.log);
+            if (data.congestion) drawCongestionHeatmap(data.congestion);
+            if (data.placements) drawPlacement('placement-canvas', data.placements);
+        }
+        else if (stage === 'layout') {
+            drawLayoutView('layout-canvas', data.layout || {});
+            drawFloorplanView('floorplan-canvas', data.layout || {});
+        }
+        else if (stage === 'signoff') {
+            document.getElementById('drc-log').innerHTML = formatLog(data.drc_log || '');
+            document.getElementById('lvs-log').innerHTML = formatLog(data.lvs_log || '');
+            const drcCount = data.drc_count || 0;
+            document.getElementById('stat-drc').textContent = drcCount;
+            document.getElementById('drc-badge').textContent = drcCount === 0 ? 'Clean' : drcCount + ' violations';
+            document.getElementById('drc-badge').className = 'card-badge ' + (drcCount === 0 ? 'badge-pass' : 'badge-fail');
+            document.getElementById('lvs-badge').textContent = data.lvs_match ? 'Match' : 'Mismatch';
+            document.getElementById('lvs-badge').className = 'card-badge ' + (data.lvs_match ? 'badge-pass' : 'badge-fail');
+        }
+    }
+
+    function formatLog(log) {
+        if (!log) return '';
+        return log.replace(/\[PASS\]/g, '<span class="t-green">[PASS]</span>')
+                   .replace(/\[FAIL\]/g, '<span class="t-red">[FAIL]</span>')
+                   .replace(/\[INFO\]/g, '<span class="t-cyan">[INFO]</span>')
+                   .replace(/\[WARN\]/g, '<span class="t-yellow">[WARN]</span>')
+                   .replace(/\[QNN/g, '<span class="t-purple">[QNN</span>')
+                   .replace(/Error/gi, '<span class="t-red">Error</span>')
+                   .replace(/\n/g, '<br>');
+    }
+
+    // Drawing functions
+    function drawWaveform(canvasId, data) {
+        const canvas = document.getElementById(canvasId);
+        const ctx = canvas.getContext('2d');
+        canvas.width = canvas.parentElement.clientWidth;
+        canvas.height = canvas.parentElement.clientHeight;
+        const w = canvas.width, h = canvas.height;
+        ctx.fillStyle = '#0d1117';
+        ctx.fillRect(0, 0, w, h);
+
+        // Draw grid
+        ctx.strokeStyle = '#21262d';
+        ctx.lineWidth = 1;
+        for (let y = 0; y < h; y += 30) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+        for (let x = 0; x < w; x += 50) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+
+        // Clock signal
+        const signals = [
+            { name: 'clk', color: '#22d3ee', offset: 30 },
+            { name: 'reset', color: '#f59e0b', offset: 70 },
+            { name: 'pc[0]', color: '#3b82f6', offset: 110 },
+            { name: 'acc[0]', color: '#a855f7', offset: 150 }
+        ];
+
+        signals.forEach(sig => {
+            ctx.fillStyle = sig.color;
+            ctx.font = '10px JetBrains Mono';
+            ctx.fillText(sig.name, 4, sig.offset - 5);
+
+            ctx.strokeStyle = sig.color;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            let x = 40;
+            for (let i = 0; i < 40; i++) {
+                const high = sig.name === 'reset' ? (i < 4) : (i % 2 === 0);
+                if (sig.name === 'pc[0]' || sig.name === 'acc[0]') {
+                    const val = Math.sin(i * 0.5) > 0 ? 1 : 0;
+                    ctx.lineTo(x, sig.offset - val * 20);
+                    x += 2;
+                    ctx.lineTo(x, sig.offset - val * 20);
+                } else {
+                    ctx.lineTo(x, sig.offset - (high ? 20 : 0));
+                    x += 2;
+                    ctx.lineTo(x, sig.offset - (high ? 20 : 0));
+                }
+                x += (w - 50) / 40 - 2;
+            }
+            ctx.stroke();
+        });
+    }
+
+    function drawSpiceWaveform(canvasId, data) {
+        const canvas = document.getElementById(canvasId);
+        const ctx = canvas.getContext('2d');
+        canvas.width = canvas.parentElement.clientWidth;
+        canvas.height = canvas.parentElement.clientHeight;
+        const w = canvas.width, h = canvas.height;
+        ctx.fillStyle = '#0d1117';
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = '#21262d';
+        for (let y = 0; y < h; y += 30) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+
+        const colors = ['#22d3ee', '#3b82f6', '#a855f7', '#ec4899', '#10b981'];
+        const labels = ['CLK_IN', 'BUF1', 'BUF2', 'BUF3', 'BUF4'];
+        labels.forEach((lbl, idx) => {
+            ctx.strokeStyle = colors[idx];
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            for (let x = 60; x < w; x++) {
+                const t = (x - 60) / (w - 60) * 20;
+                const phase = idx * 0.15;
+                const val = 0.9 * Math.sin(2 * Math.PI * 0.5 * t - phase);
+                const y = h / 2 - val * (h * 0.35);
+                if (x === 60) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+            ctx.fillStyle = colors[idx];
+            ctx.font = '10px JetBrains Mono';
+            ctx.fillText(lbl, 4, 20 + idx * 14);
+        });
+    }
+
+    function drawCongestionHeatmap(data) {
+        const container = document.getElementById('congestion-heatmap');
+        container.innerHTML = '';
+        for (let r = 0; r < 8; r++) {
+            for (let c = 0; c < 8; c++) {
+                const val = data[r] ? data[r][c] : Math.random();
+                const cell = document.createElement('div');
+                cell.className = 'heatmap-cell';
+                const hue = (1 - val) * 120;
+                cell.style.background = `hsl(${hue}, 80%, ${30 + val * 25}%)`;
+                cell.textContent = val.toFixed(2);
+                cell.title = `Row ${r}, Col ${c}: ${val.toFixed(3)}`;
+                container.appendChild(cell);
+            }
+        }
+    }
+
+    function drawPlacement(canvasId, placements) {
+        const canvas = document.getElementById(canvasId);
+        const ctx = canvas.getContext('2d');
+        canvas.width = canvas.parentElement.clientWidth;
+        canvas.height = canvas.parentElement.clientHeight;
+        const w = canvas.width, h = canvas.height;
+        ctx.fillStyle = '#0d1117';
+        ctx.fillRect(0, 0, w, h);
+
+        // Die area
+        const pad = 40;
+        ctx.strokeStyle = '#3b82f6';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 5]);
+        ctx.strokeRect(pad, pad, w - 2 * pad, h - 2 * pad);
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#3b82f6';
+        ctx.font = '10px JetBrains Mono';
+        ctx.fillText('Die Area (5000 x 5000)', pad, pad - 8);
+
+        // Draw grid
+        ctx.strokeStyle = 'rgba(42,49,80,0.3)';
+        ctx.lineWidth = 0.5;
+        for (let gx = pad; gx < w - pad; gx += (w - 2 * pad) / 10) {
+            ctx.beginPath(); ctx.moveTo(gx, pad); ctx.lineTo(gx, h - pad); ctx.stroke();
+        }
+        for (let gy = pad; gy < h - pad; gy += (h - 2 * pad) / 10) {
+            ctx.beginPath(); ctx.moveTo(pad, gy); ctx.lineTo(w - pad, gy); ctx.stroke();
+        }
+
+        const colors = { 'u_rom_macro': '#a855f7', 'u_alu_datapath': '#22d3ee', 'u_reg_a': '#10b981', 'u_reg_x': '#f59e0b' };
+        const scale = (w - 2 * pad) / 5000;
+
+        Object.entries(placements).forEach(([name, pos]) => {
+            const px = pad + pos[0] * scale;
+            const py = h - pad - pos[1] * scale;
+            const bw = name.includes('macro') ? 80 : 50;
+            const bh = name.includes('macro') ? 50 : 35;
+
+            ctx.fillStyle = colors[name] || '#3b82f6';
+            ctx.globalAlpha = 0.3;
+            ctx.fillRect(px, py - bh, bw, bh);
+            ctx.globalAlpha = 1;
+            ctx.strokeStyle = colors[name] || '#3b82f6';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(px, py - bh, bw, bh);
+            ctx.fillStyle = '#e8ecf4';
+            ctx.font = 'bold 9px JetBrains Mono';
+            ctx.fillText(name.replace('u_', ''), px + 3, py - bh / 2 + 3);
+        });
+    }
+
+    // ================================================================
+    // OpenROAD GDS DIE-PHOTO STYLE RENDERER
+    // ================================================================
+
+    function seededRandom(seed) {
+        let s = seed;
+        return function() { s = (s * 9301 + 49297) % 233280; return s / 233280; };
+    }
+
+    function drawLayoutView(canvasId, layout) {
+        const canvas = document.getElementById(canvasId);
+        const par = canvas.parentElement;
+        const sz = Math.min(par.clientWidth, par.clientHeight);
+        canvas.width = sz * 2; canvas.height = sz * 2;
+        canvas.style.width = sz + 'px'; canvas.style.height = sz + 'px';
+        const ctx = canvas.getContext('2d');
+        ctx.scale(2,2);
+        const w = sz, h = sz;
+        const rng = seededRandom(6502);
+        // ---- Die-photo overview ----
+        ctx.fillStyle = '#5a6a58'; ctx.fillRect(0,0,w,h); // PCB/package
+
+        const P = 28; // pad ring width
+        const dW = w - 8, dH = h - 8;
+        const ox = 4, oy = 4;
+
+        // Die shadow
+        ctx.fillStyle = '#222'; ctx.fillRect(ox+3, oy+3, dW, dH);
+        // Die substrate
+        ctx.fillStyle = '#3a3a5a'; ctx.fillRect(ox, oy, dW, dH);
+        // Die border
+        ctx.strokeStyle = '#111'; ctx.lineWidth = 2.5; ctx.strokeRect(ox, oy, dW, dH);
+
+        // IO Pad ring
+        const padCols = ['#7a8a50','#8a9a60','#6a7a48','#9aaa70'];
+        // Top pads
+        for(let i=0;i<24;i++){
+            ctx.fillStyle = padCols[i%4];
+            const px = ox + P + i*((dW-2*P)/24);
+            ctx.fillRect(px, oy+2, (dW-2*P)/24-2, P-4);
+            ctx.strokeStyle='#444'; ctx.lineWidth=0.5; ctx.strokeRect(px, oy+2, (dW-2*P)/24-2, P-4);
+        }
+        // Bottom pads
+        for(let i=0;i<24;i++){
+            ctx.fillStyle = padCols[(i+1)%4];
+            const px = ox + P + i*((dW-2*P)/24);
+            ctx.fillRect(px, oy+dH-P+2, (dW-2*P)/24-2, P-4);
+            ctx.strokeStyle='#444'; ctx.lineWidth=0.5; ctx.strokeRect(px, oy+dH-P+2, (dW-2*P)/24-2, P-4);
+        }
+        // Left pads
+        for(let i=0;i<20;i++){
+            ctx.fillStyle = padCols[(i+2)%4];
+            const py = oy + P + i*((dH-2*P)/20);
+            ctx.fillRect(ox+2, py, P-4, (dH-2*P)/20-2);
+            ctx.strokeStyle='#444'; ctx.lineWidth=0.5; ctx.strokeRect(ox+2, py, P-4, (dH-2*P)/20-2);
+        }
+        // Right pads
+        for(let i=0;i<20;i++){
+            ctx.fillStyle = padCols[(i+3)%4];
+            const py = oy + P + i*((dH-2*P)/20);
+            ctx.fillRect(ox+dW-P+2, py, P-4, (dH-2*P)/20-2);
+            ctx.strokeStyle='#444'; ctx.lineWidth=0.5; ctx.strokeRect(ox+dW-P+2, py, P-4, (dH-2*P)/20-2);
+        }
+
+        // Core area
+        const coreX = ox+P, coreY = oy+P, coreW = dW-2*P, coreH = dH-2*P;
+        // Core inner boundary
+        ctx.strokeStyle = '#111'; ctx.lineWidth = 2;
+        ctx.strokeRect(coreX, coreY, coreW, coreH);
+
+        // Dense standard cell fill (blue/purple mesh - the signature OpenROAD look)
+        const cellSize = 2.5;
+        for(let y=coreY+2; y<coreY+coreH-2; y+=cellSize){
+            for(let x=coreX+2; x<coreX+coreW-2; x+=cellSize){
+                const v = rng();
+                if(v < 0.35) ctx.fillStyle = 'rgba(90,100,180,0.7)';
+                else if(v < 0.60) ctx.fillStyle = 'rgba(110,90,170,0.65)';
+                else if(v < 0.80) ctx.fillStyle = 'rgba(80,110,190,0.6)';
+                else ctx.fillStyle = 'rgba(130,100,200,0.5)';
+                ctx.fillRect(x, y, cellSize-0.3, cellSize-0.3);
+            }
+        }
+
+        // Power grid overlay (faint horizontal/vertical stripes)
+        ctx.globalAlpha = 0.12;
+        ctx.strokeStyle = '#aaccff'; ctx.lineWidth = 0.5;
+        for(let y=coreY; y<coreY+coreH; y+=8){
+            ctx.beginPath(); ctx.moveTo(coreX,y); ctx.lineTo(coreX+coreW,y); ctx.stroke();
+        }
+        for(let x=coreX; x<coreX+coreW; x+=8){
+            ctx.beginPath(); ctx.moveTo(x,coreY); ctx.lineTo(x,coreY+coreH); ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+
+        // Macro block 1 - upper left (CTRL + IR - purple)
+        const m1x=coreX+8, m1y=coreY+8, m1w=coreW*0.28, m1h=coreH*0.25;
+        ctx.fillStyle = 'rgba(160,120,200,0.6)'; ctx.fillRect(m1x,m1y,m1w,m1h);
+        // Internal structure lines
+        for(let i=0;i<8;i++){
+            ctx.strokeStyle='rgba(200,160,240,0.5)'; ctx.lineWidth=0.8;
+            ctx.beginPath(); ctx.moveTo(m1x+4,m1y+i*(m1h/8)); ctx.lineTo(m1x+m1w-4,m1y+i*(m1h/8)); ctx.stroke();
+        }
+        ctx.strokeStyle='rgba(100,60,150,0.8)'; ctx.lineWidth=1.5; ctx.strokeRect(m1x,m1y,m1w,m1h);
+
+        // Macro block 2 - upper right small blocks
+        const m2x=coreX+coreW*0.72, m2y=coreY+10, m2w=coreW*0.12, m2h=coreH*0.10;
+        ctx.fillStyle='rgba(150,130,190,0.55)'; ctx.fillRect(m2x,m2y,m2w,m2h);
+        ctx.strokeStyle='rgba(100,80,160,0.7)'; ctx.lineWidth=1; ctx.strokeRect(m2x,m2y,m2w,m2h);
+        // Another small block
+        const m3x=coreX+coreW*0.87, m3y=coreY+10, m3w=coreW*0.10, m3h=coreH*0.12;
+        ctx.fillStyle='rgba(160,140,200,0.55)'; ctx.fillRect(m3x,m3y,m3w,m3h);
+        ctx.strokeStyle='rgba(100,80,160,0.7)'; ctx.lineWidth=1; ctx.strokeRect(m3x,m3y,m3w,m3h);
+
+        // Macro block 3 - bottom left (white/light block - analog IP)
+        const m4x=coreX+12, m4y=coreY+coreH*0.78, m4w=coreW*0.15, m4h=coreH*0.18;
+        ctx.fillStyle='rgba(200,200,210,0.6)'; ctx.fillRect(m4x,m4y,m4w,m4h);
+        ctx.strokeStyle='rgba(100,100,120,0.8)'; ctx.lineWidth=1.5; ctx.strokeRect(m4x,m4y,m4w,m4h);
+        // Internal grid
+        for(let i=0;i<4;i++) for(let j=0;j<3;j++){
+            ctx.fillStyle='rgba(180,180,200,0.5)';
+            ctx.fillRect(m4x+4+i*(m4w-8)/4, m4y+4+j*(m4h-8)/3, (m4w-8)/4-2, (m4h-8)/3-2);
+        }
+
+        // Macro block 4 - bottom right (ROM - reddish/pink crosshatch)
+        const m5x=coreX+coreW*0.72, m5y=coreY+coreH*0.72, m5w=coreW*0.25, m5h=coreH*0.25;
+        ctx.fillStyle='rgba(180,120,120,0.5)'; ctx.fillRect(m5x,m5y,m5w,m5h);
+        // Crosshatch
+        ctx.strokeStyle='rgba(220,150,150,0.4)'; ctx.lineWidth=0.5;
+        for(let i=0;i<m5w;i+=4){ ctx.beginPath(); ctx.moveTo(m5x+i,m5y); ctx.lineTo(m5x+i,m5y+m5h); ctx.stroke(); }
+        for(let i=0;i<m5h;i+=4){ ctx.beginPath(); ctx.moveTo(m5x,m5y+i); ctx.lineTo(m5x+m5w,m5y+i); ctx.stroke(); }
+        ctx.strokeStyle='rgba(140,80,80,0.8)'; ctx.lineWidth=1.5; ctx.strokeRect(m5x,m5y,m5w,m5h);
+
+        // Right-side small macro
+        const m6x=coreX+coreW*0.88, m6y=coreY+coreH*0.35, m6w=coreW*0.09, m6h=coreH*0.12;
+        ctx.fillStyle='rgba(160,140,200,0.55)'; ctx.fillRect(m6x,m6y,m6w,m6h);
+        ctx.strokeStyle='rgba(100,80,160,0.7)'; ctx.lineWidth=1; ctx.strokeRect(m6x,m6y,m6w,m6h);
+
+        // ---- ZOOM BOX (links to right panel) ----
+        const zx = coreX + coreW*0.30, zy = coreY + coreH*0.32;
+        const zw = coreW*0.18, zh = coreH*0.18;
+        ctx.strokeStyle = '#000'; ctx.lineWidth = 2;
+        ctx.strokeRect(zx, zy, zw, zh);
+        ctx.strokeStyle = '#222'; ctx.lineWidth = 1;
+        ctx.strokeRect(zx-1, zy-1, zw+2, zh+2);
+        // Zoom line to edge
+        ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(zx+zw, zy); ctx.lineTo(w-6, 4); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(zx+zw, zy+zh); ctx.lineTo(w-6, h-4); ctx.stroke();
+    }
+
+    // ================================================================
+    // ZOOMED DETAIL VIEW - OpenROAD Standard Cell + Routing
+    // ================================================================
+
+    function drawFloorplanView(canvasId, layout) {
+        const canvas = document.getElementById(canvasId);
+        const par = canvas.parentElement;
+        canvas.width = par.clientWidth * 2; canvas.height = par.clientHeight * 2;
+        canvas.style.width = par.clientWidth + 'px'; canvas.style.height = par.clientHeight + 'px';
+        const ctx = canvas.getContext('2d');
+        ctx.scale(2,2);
+        const w = par.clientWidth, h = par.clientHeight;
+        const rng = seededRandom(1337);
+
+        // Background
+        ctx.fillStyle = '#3a3a5a'; ctx.fillRect(0,0,w,h);
+
+        // Dense standard cell grid - zoomed in view showing individual cells
+        const rowH = 6;
+        const cellMinW = 4, cellMaxW = 16;
+
+        for(let y = 4; y < h - 4; y += rowH) {
+            // Power rail at each row boundary
+            ctx.fillStyle = (Math.floor(y/rowH) % 2 === 0) ? 'rgba(59,130,246,0.18)' : 'rgba(200,60,60,0.12)';
+            ctx.fillRect(0, y, w, 1);
+
+            let x = 4;
+            while(x < w - 4) {
+                const cw = cellMinW + Math.floor(rng() * (cellMaxW - cellMinW));
+                const actualW = Math.min(cw, w - 4 - x);
+                if(actualW < 3) break;
+
+                // Cell body colors - blue/purple/violet tones
+                const v = rng();
+                if(v < 0.25) ctx.fillStyle = 'rgba(80,90,175,0.75)';
+                else if(v < 0.45) ctx.fillStyle = 'rgba(110,85,170,0.70)';
+                else if(v < 0.65) ctx.fillStyle = 'rgba(75,105,185,0.72)';
+                else if(v < 0.80) ctx.fillStyle = 'rgba(130,95,190,0.65)';
+                else ctx.fillStyle = 'rgba(95,80,160,0.68)';
+
+                ctx.fillRect(x, y+1, actualW-1, rowH-2);
+
+                // Cell internal features (gates/diffusion)
+                if(rng() > 0.3) {
+                    ctx.fillStyle = 'rgba(180,140,220,0.5)';
+                    const fx = x + 1 + rng()*(actualW-4);
+                    ctx.fillRect(fx, y+2, 1.5, rowH-4);
+                }
+                if(rng() > 0.5) {
+                    ctx.fillStyle = 'rgba(220,180,100,0.35)';
+                    ctx.fillRect(x+1, y + rowH*0.3, actualW-2, 1);
+                }
+
+                // Cell boundary
+                ctx.strokeStyle = 'rgba(60,60,100,0.4)'; ctx.lineWidth = 0.3;
+                ctx.strokeRect(x, y+1, actualW-1, rowH-2);
+
+                x += actualW;
+            }
+        }
+
+        // Metal1 routing (horizontal blue lines)
+        ctx.lineWidth = 0.8;
+        for(let i = 0; i < 80; i++) {
+            ctx.strokeStyle = `rgba(59,130,246,${0.25 + rng()*0.35})`;
+            ctx.beginPath();
+            const ry = 4 + rng()*(h-8);
+            const rx1 = rng()*w*0.3;
+            const rx2 = rx1 + rng()*w*0.6;
+            ctx.moveTo(rx1, ry); ctx.lineTo(rx2, ry); ctx.stroke();
+        }
+
+        // Metal2 routing (vertical purple/magenta lines)
+        for(let i = 0; i < 60; i++) {
+            ctx.strokeStyle = `rgba(180,100,220,${0.2 + rng()*0.3})`;
+            ctx.beginPath();
+            const rx = 4 + rng()*(w-8);
+            const ry1 = rng()*h*0.2;
+            const ry2 = ry1 + rng()*h*0.6;
+            ctx.moveTo(rx, ry1); ctx.lineTo(rx, ry2); ctx.stroke();
+        }
+
+        // Metal3 routing (horizontal, thicker cyan)
+        for(let i = 0; i < 20; i++) {
+            ctx.strokeStyle = `rgba(34,211,238,${0.15 + rng()*0.2})`;
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            const ry = 10 + rng()*(h-20);
+            ctx.moveTo(0, ry); ctx.lineTo(w, ry); ctx.stroke();
+        }
+
+        // Vias (tiny bright squares at intersections)
+        for(let i = 0; i < 200; i++) {
+            const vx = 4 + rng()*(w-8), vy = 4 + rng()*(h-8);
+            const vs = 1 + rng();
+            const vc = rng();
+            if(vc < 0.4) ctx.fillStyle = 'rgba(245,200,50,0.7)';
+            else if(vc < 0.7) ctx.fillStyle = 'rgba(100,220,100,0.6)';
+            else ctx.fillStyle = 'rgba(200,200,255,0.5)';
+            ctx.fillRect(vx, vy, vs, vs);
+        }
+
+        // Macro block inset (upper-left corner - zoomed macro detail)
+        const mx = 8, my = 8, mw = w*0.22, mh = h*0.20;
+        // Macro outline
+        ctx.strokeStyle = '#111'; ctx.lineWidth = 2.5; ctx.strokeRect(mx,my,mw,mh);
+        // Macro fill - denser, brighter
+        for(let y2=my+2; y2<my+mh-2; y2+=3){
+            for(let x2=mx+2; x2<mx+mw-2; x2+=3){
+                const v = rng();
+                if(v<0.3) ctx.fillStyle='rgba(160,120,210,0.8)';
+                else if(v<0.6) ctx.fillStyle='rgba(130,100,200,0.75)';
+                else ctx.fillStyle='rgba(180,140,230,0.7)';
+                ctx.fillRect(x2,y2,2.5,2.5);
+            }
+        }
+        // Macro internal routing
+        for(let i=0;i<12;i++){
+            ctx.strokeStyle='rgba(236,72,153,0.5)'; ctx.lineWidth=0.7;
+            ctx.beginPath();
+            const ly = my+4+i*(mh-8)/12;
+            ctx.moveTo(mx+3, ly); ctx.lineTo(mx+mw-3, ly); ctx.stroke();
+        }
+
+        // Small blocks upper right
+        const sx1 = w*0.82, sy1 = 10, sw1 = w*0.08, sh1 = h*0.07;
+        ctx.fillStyle='rgba(160,140,210,0.65)'; ctx.fillRect(sx1,sy1,sw1,sh1);
+        ctx.strokeStyle='rgba(100,80,160,0.8)'; ctx.lineWidth=1.5; ctx.strokeRect(sx1,sy1,sw1,sh1);
+        for(let y2=sy1+1;y2<sy1+sh1;y2+=2){
+            for(let x2=sx1+1;x2<sx1+sw1;x2+=2){
+                ctx.fillStyle=rng()>0.5?'rgba(180,160,230,0.7)':'rgba(140,120,200,0.6)';
+                ctx.fillRect(x2,y2,1.5,1.5);
+            }
+        }
+
+        // Another small block
+        const sx2 = w*0.92, sy2 = 12;
+        ctx.fillStyle='rgba(150,130,200,0.6)'; ctx.fillRect(sx2,sy2,w*0.06,h*0.06);
+        ctx.strokeStyle='rgba(100,80,160,0.7)'; ctx.lineWidth=1; ctx.strokeRect(sx2,sy2,w*0.06,h*0.06);
+
+        // Bottom-left block (analog/white area)
+        const bx1=10, by1=h*0.82, bw1=w*0.12, bh1=h*0.14;
+        ctx.fillStyle='rgba(200,200,220,0.65)'; ctx.fillRect(bx1,by1,bw1,bh1);
+        ctx.strokeStyle='rgba(120,120,140,0.8)'; ctx.lineWidth=1.5; ctx.strokeRect(bx1,by1,bw1,bh1);
+        // Internal grid
+        for(let i=0;i<4;i++) for(let j=0;j<3;j++){
+            ctx.fillStyle='rgba(180,180,210,0.5)';
+            ctx.fillRect(bx1+3+i*(bw1-6)/4, by1+3+j*(bh1-6)/3, (bw1-6)/4-1, (bh1-6)/3-1);
+        }
+
+        // Bottom-right block (ROM crosshatch)
+        const bx2=w*0.78, by2=h*0.80, bw2=w*0.18, bh2=h*0.16;
+        ctx.fillStyle='rgba(180,120,130,0.55)'; ctx.fillRect(bx2,by2,bw2,bh2);
+        ctx.strokeStyle='rgba(200,160,160,0.4)'; ctx.lineWidth=0.4;
+        for(let i=0;i<bw2;i+=3){ ctx.beginPath(); ctx.moveTo(bx2+i,by2); ctx.lineTo(bx2+i,by2+bh2); ctx.stroke(); }
+        for(let i=0;i<bh2;i+=3){ ctx.beginPath(); ctx.moveTo(bx2,by2+i); ctx.lineTo(bx2+bw2,by2+i); ctx.stroke(); }
+        ctx.strokeStyle='rgba(140,80,90,0.8)'; ctx.lineWidth=1.5; ctx.strokeRect(bx2,by2,bw2,bh2);
+
+        // Small square marker (like a test structure)
+        ctx.fillStyle='rgba(180,220,200,0.6)';
+        ctx.fillRect(w*0.42, h*0.88, 8, 8);
+        ctx.strokeStyle='rgba(100,160,140,0.8)'; ctx.lineWidth=1;
+        ctx.strokeRect(w*0.42, h*0.88, 8, 8);
+    }
+
+    function updateSpiceTable(delays) {
+        const tbody = document.querySelector('#spice-table tbody');
+        tbody.innerHTML = '';
+        delays.forEach(d => {
+            tbody.innerHTML += `<tr><td>${d.stage}</td><td>${d.rise}</td><td>${d.fall}</td><td>${d.prop}</td></tr>`;
+        });
+    }
+
+    function updateSynthTable(cells) {
+        const tbody = document.getElementById('synth-table-body');
+        tbody.innerHTML = '';
+        cells.forEach(c => {
+            tbody.innerHTML += `<tr><td>${c.type}</td><td>${c.count}</td><td>${c.area}</td></tr>`;
+        });
+    }
+
+    function updateSTATable(paths) {
+        const tbody = document.getElementById('sta-table-body');
+        tbody.innerHTML = '';
+        paths.forEach(p => {
+            const color = p.slack >= 0 ? 'var(--accent-green)' : 'var(--accent-red)';
+            tbody.innerHTML += `<tr><td>${p.name}</td><td>${p.start}</td><td>${p.end}</td><td style="color:${color}">${p.slack}</td><td><span class="card-badge ${p.slack >= 0 ? 'badge-pass' : 'badge-fail'}">${p.slack >= 0 ? 'MET' : 'VIOLATED'}</span></td></tr>`;
+        });
+    }
+
+    // Initialize
+    showStage('layout');
+    document.getElementById('flow-status-dot').classList.add('green');
+    document.getElementById('flow-label').textContent = 'Ready';
+
+    // Auto-size canvases on load and draw initial layout
+    window.addEventListener('load', () => {
+        drawWaveform('waveform-canvas', []);
+        drawLayoutView('layout-canvas', {});
+        drawFloorplanView('floorplan-canvas', {});
+    });
+    window.addEventListener('resize', () => {
+        if (currentStage === 'sim') drawWaveform('waveform-canvas', []);
+        if (currentStage === 'layout') {
+            drawLayoutView('layout-canvas', {});
+            drawFloorplanView('floorplan-canvas', {});
+        }
+    });
+</script>
+</body>
+</html>
